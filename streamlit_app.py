@@ -38,6 +38,8 @@ from config.constants import (
     COMPARISON_FACTOR_TERMS,
     COMPARE_OPTION_TERMS,
     BEST_CHEAPEST_TERMS,
+    BEST_FOR_QUANTITY_TERMS,
+    QUANTITY_CHANGE_TERMS,
 )
 
 load_dotenv()
@@ -138,7 +140,17 @@ def should_use_web_search(question: str) -> bool:
 def should_use_structured_answer(question: str) -> bool:
     """Determine if structured CSV answer should be used."""
     question_lower = question.lower()
-    return any(term in question_lower for term in STRUCTURED_ANSWER_TERMS)
+    structured_terms = (
+        STRUCTURED_ANSWER_TERMS
+        + AVAILABLE_VENDOR_TERMS
+        + SPECIFIC_RATE_TERMS
+        + COMPARISON_FACTOR_TERMS
+        + BEST_CHEAPEST_TERMS
+        + BEST_FOR_QUANTITY_TERMS
+        + QUANTITY_CHANGE_TERMS
+        + REASON_TERMS
+    )
+    return any(term in question_lower for term in structured_terms)
 
 
 # =============================================================================
@@ -469,7 +481,16 @@ def _find_best_option(
     answer_quantity: int,
 ) -> tuple[str, list[dict]]:
     """Find best/cheapest option among vendors."""
-    if not any(term in question_lower for term in BEST_CHEAPEST_TERMS):
+    is_best_question = any(
+        term in question_lower
+        for term in (
+            BEST_CHEAPEST_TERMS
+            + BEST_FOR_QUANTITY_TERMS
+            + QUANTITY_CHANGE_TERMS
+        )
+    )
+
+    if not is_best_question:
         return None, []
 
     costs = calculate_uploaded_costs(csv_dataframes, answer_quantity)
@@ -559,9 +580,13 @@ def build_uploaded_file_rag_answer(
     structured_answer = None
 
     if csv_dataframes and should_use_structured_answer(question):
-        structured_answer, table_rows = build_structured_answer(question, csv_dataframes, quantity)
+        structured_answer, table_rows = build_structured_answer(
+            question,
+            csv_dataframes,
+            quantity,
+        )
 
-        if table_rows:
+        if structured_answer:
             return structured_answer, table_rows
 
     context_chunks = retrieve_uploaded_context(question, rag_chunks)
